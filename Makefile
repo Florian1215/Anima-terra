@@ -1,63 +1,71 @@
 ####################################################### VARIABLE #######################################################
-NAME		:=	anima-terra
 SRCS_D		:=	srcs
-COMPOSE_F	:=	$(SRCS_D)/docker-compose.yml
-COMPOSE_DEV_F	:=	$(SRCS_D)/docker-compose.dev.yml
-SERVICE		?=	#Leave blank
+MODE		?=	dev
+COMPOSE_F	?=	$(SRCS_D)/docker-compose.$(MODE).yml
+SERVICE		?=	#Leave blank for every service
+TAIL		?=	100
+
+# The containers run as the host user so bind-mounted files keep the right owner
+export HOST_UID	:=	$(shell id -u)
+export HOST_GID	:=	$(shell id -g)
 
 ######################################################## FLAGS #########################################################
-FLAGS		=	-f $(COMPOSE_F)
-COMPOSE		=	docker compose
+COMPOSE		=	docker compose -f $(COMPOSE_F)
 DSHELL		=	/bin/sh
 
 ######################################################## RULES #########################################################
 .DEFAULT_GOAL = all
 
-.PHONY: all
-all			:	$(NAME)
+.PHONY: help
+help		:
+			@echo "Run:     make [all|dev|prod|detach|down|logs|exec SERVICE=api|ps]"
+			@echo "Clean:   make clean | fclean | re | vre | prune"
+			@echo "Options: MODE=dev|prod SERVICE=<name> TAIL=<lines>"
 
-$(NAME)		:
-			$(COMPOSE) $(FLAGS) up --build $(SERVICE)
+####################################################### DOCKER ########################################################
+.PHONY: all
+all			:
+			$(COMPOSE) up --build $(SERVICE)
+
+.PHONY: dev prod
+dev			:
+			$(MAKE) all MODE=dev
+prod		:
+			$(MAKE) all MODE=prod
 
 CMDS		:=	up build down ps ls images top
 .PHONY: $(CMDS)
 $(CMDS)		:
-			$(COMPOSE) $(FLAGS) $@ $(SERVICE)
-
-.PHONY: dev
-dev			:
-			$(COMPOSE) -f $(COMPOSE_DEV_F) up --build $(SERVICE)
+			$(COMPOSE) $@ $(SERVICE)
 
 .PHONY: detach
 detach		:
-			$(COMPOSE) $(FLAGS) up --$@ $(SERVICE)
+			$(COMPOSE) up --build --detach $(SERVICE)
 
 .PHONY: logs
-logs		:	build
-			$(COMPOSE) $(FLAGS) $@ -f $(SERVICE)
+logs		:
+			$(COMPOSE) logs -f --tail=$(TAIL) $(SERVICE)
 
 .PHONY: exec
 exec		:
-			$(COMPOSE) $(FLAGS) $@ $(SERVICE) $(DSHELL)
+			$(COMPOSE) exec $(SERVICE) $(DSHELL)
 
+.PHONY: manage
+manage		:
+			$(COMPOSE) exec api python manage.py $(CMD)
+
+######################################################## CLEAN #########################################################
 .PHONY: clean
 clean		:
-			$(COMPOSE) $(FLAGS) down --rmi local --remove-orphans
+			$(COMPOSE) down --rmi local --remove-orphans
 
-PHONY: fclean
-fclean		: dusting
-			$(COMPOSE) $(FLAGS) down -v --rmi all --remove-orphans
-			rm -rf $(DATA_DIR)
-
-PHONY: vdusting
-vdusting	:
-			find . -path "*/migrations/*.py" -not -name "__init__.py" -delete
-
+.PHONY: fclean
+fclean		:	dusting
+			$(COMPOSE) down -v --rmi all --remove-orphans
 
 .PHONY: dusting
 dusting		:
-			find . -path "*/__pycache__/*" -delete
-			find . -path "*/__pycache__" -delete
+			find . -path ./.git -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
 
 .PHONY: prune
 prune		:
@@ -67,4 +75,4 @@ prune		:
 re			:	clean all
 
 .PHONY: vre
-vre			:	vdusting fclean all
+vre			:	fclean all

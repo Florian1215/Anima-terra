@@ -1,24 +1,25 @@
-import type { NextConfig } from "next";
+import type {NextConfig} from "next";
 
-// The API returns media urls on the app domain (app.<domain>/medias/...)
-const appUrl = process.env.APP_URL ? new URL(process.env.APP_URL) : null;
+// SERVER_NAME: comma separated URLs the site is served from (public site and private app)
+const serverUrls = (process.env.SERVER_NAME ?? "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .map((url) => new URL(url.includes("://") ? url : `http://${url}`));
 
 const nextConfig: NextConfig = {
+    // Hosts that may reach the dev server through nginx
+    allowedDevOrigins: serverUrls.map((url) => url.hostname),
     images: {
-        remotePatterns: [
-            {
-                protocol: "http",
-                hostname: "localhost",
-                port: "8459",
-                pathname: "/medias/**",
-            },
-            ...(appUrl ? [{
-                protocol: appUrl.protocol.replace(":", "") as "http" | "https",
-                hostname: appUrl.hostname,
-                port: appUrl.port,
-                pathname: "/medias/**",
-            }] : []),
-        ],
+        // Uploads are served by nginx on the site domain (the API returns absolute urls)
+        remotePatterns: serverUrls.map((url) => ({
+            protocol: url.protocol.replace(":", "") as "http" | "https",
+            hostname: url.hostname,
+            port: url.port,
+            pathname: "/medias/**",
+        })),
+        // In dev the optimizer, inside its container, cannot reach nginx on localhost: the browser loads the files
+        unoptimized: process.env.NODE_ENV === "development",
         dangerouslyAllowLocalIP: true,
     },
 };

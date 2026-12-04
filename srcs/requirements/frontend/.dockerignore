@@ -2,6 +2,3 @@ node_modules
 .next
 .idea
 .env*
-*.tsbuildinfo
-Dockerfile
-.dockerignore

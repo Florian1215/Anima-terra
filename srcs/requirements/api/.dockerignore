@@ -1,6 +1,9 @@
+.venv
 django/.venv
-django/.idea
-django/.claude
 django/medias
 django/staticfiles
 **/__pycache__
+**/*.pyc
+.idea
+django/.idea
+django/.claude

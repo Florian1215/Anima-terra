@@ -1,36 +1,33 @@
+"""
+Django settings, configured from the environment (see srcs/.env).
+https://docs.djangoproject.com/en/stable/ref/settings/
+"""
 from datetime import timedelta
 from os import environ
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+def env_list(name, default=''):
+    return [value.strip() for value in environ.get(name, default).split(',') if value.strip()]
 
-# SECURITY WARNING: keep the secret key used in production secret!
+
 SECRET_KEY = environ['SECRET_KEY']
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = environ.get('DEBUG', 'False').lower() == 'true'
 
-# 3000: public site, 3001: private app (backoffice) in development
-CORS_ALLOWED_ORIGINS = ['http://localhost:3000', 'http://localhost:3001']
-ALLOWED_HOSTS = []
-CSRF_TRUSTED_ORIGINS = []
-
-# Public site and private app (backoffice, served at app.<domain>)
-SITE_URL = environ.get('SITE_URL', '').rstrip('/')
-APP_URL = environ.get('APP_URL', '').rstrip('/')
-for url in (SITE_URL, APP_URL):
-    if url:
-        ALLOWED_HOSTS.append(urlparse(url).hostname)
-        CORS_ALLOWED_ORIGINS.append(url)
-        CSRF_TRUSTED_ORIGINS.append(url)
-
+# SERVER_NAME: comma separated URLs the site is served from: the public site first,
+# then the private app of the guide (https://anima-terra.fr,https://app.anima-terra.fr)
+SERVER_URLS = [urlsplit(value if '://' in value else f'//{value}') for value in env_list('SERVER_NAME')]
+# "api": the frontend container calls the API directly when rendering on the server
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'api', *(url.hostname for url in SERVER_URLS if url.hostname)]
+CSRF_TRUSTED_ORIGINS = [f'{url.scheme}://{url.netloc}' for url in SERVER_URLS if url.scheme]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
+
+# Public site, used in the links sent to the clients (participants form, photos of a sortie)
+SITE_URL = CSRF_TRUSTED_ORIGINS[0] if CSRF_TRUSTED_ORIGINS else 'http://localhost:8080'
 
 # Application definition
 
@@ -85,7 +82,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Database
+# Database: POSTGRES_HOST is "db" inside Docker, "localhost" from the venv
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {
@@ -94,8 +91,8 @@ DATABASES = {
         'NAME': environ['POSTGRES_DB'],
         'USER': environ['POSTGRES_USER'],
         'PASSWORD': environ['POSTGRES_PASSWORD'],
-        'HOST': environ['POSTGRES_HOST'],
-        'PORT': '5432',
+        'HOST': environ.get('POSTGRES_HOST', 'localhost'),
+        'PORT': environ.get('POSTGRES_PORT', '5432'),
     }
 }
 
@@ -124,18 +121,18 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'fr-fr'
 
-TIME_ZONE = 'Europe/Paris'
+TIME_ZONE = environ.get('TZ', 'Europe/Paris')
 
 USE_I18N = True
 
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
+# Static files (CSS, JavaScript, Images): served by nginx from STATIC_ROOT in production
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_ROOT = environ.get('STATIC_ROOT', BASE_DIR / 'staticfiles')
 
 
 # Media files (user uploads: images for sorties, partenaires, articles...)
@@ -219,6 +216,15 @@ SIMPLE_JWT = {
 
 # Invoices: name of the accounting software provider (see reservations.invoicing)
 INVOICE_PROVIDER = environ.get('INVOICE_PROVIDER', 'test')
+
+
+# Log to the console in production too, otherwise 500 tracebacks are lost
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': 'INFO'},
+}
 
 
 # Email

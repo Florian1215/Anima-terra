@@ -30,7 +30,7 @@ class Creneau(models.Model):
 
     @property
     def photos_url(self):
-        return f'{settings.SITE_URL or "http://localhost:3000"}/souvenirs/{self.photos_token}'
+        return f'{settings.SITE_URL}/souvenirs/{self.photos_token}'
 
     def __str__(self):
         return f'{self.sortie.title} - {self.date:%d/%m/%Y} {self.start_time:%H:%M}'
@@ -53,7 +53,7 @@ class Reservation(models.Model):
 
     @property
     def participants_url(self):
-        return f'{settings.SITE_URL or "http://localhost:3000"}/reservation/{self.token}'
+        return f'{settings.SITE_URL}/reservation/{self.token}'
 
     @property
     def montant(self):

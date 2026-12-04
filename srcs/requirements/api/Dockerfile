@@ -1,35 +1,42 @@
 ##### Base build
-FROM python:3.13.0-slim AS base
+FROM python:3.13-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 EXPOSE 8000
 
-RUN apt-get update -y
-RUN apt-get upgrade -y
-RUN apt-get install -y postgresql-client
-RUN apt-get install -y --no-install-recommends ffmpeg
+RUN apt-get update -y \
+    && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY init.d /init.d
+RUN pip install -r /init.d/requirements.txt && chmod 755 /init.d/entrypoint.sh
 
-RUN pip install --upgrade pip
-RUN pip install --no-cache-dir -r /init.d/requirements.txt
-RUN chmod u+x /init.d/entrypoint.sh
+# Run as the host user so files written to the bind mounts stay owned by that user
+ARG UID=1000
+ARG GID=1000
+RUN groupadd -o -g ${GID} app \
+    && useradd -o -m -u ${UID} -g ${GID} app \
+    && mkdir -p /code /staticfiles \
+    && chown app:app /code /staticfiles
 
 WORKDIR /code
+ENTRYPOINT ["/init.d/entrypoint.sh"]
 
 ##### Development build
 FROM base AS development
 
-RUN apt-get install -y --no-install-recommends curl net-tools
-
-ENTRYPOINT ["/init.d/entrypoint.sh"]
+USER app
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
 ##### Production build
 FROM base AS production
 
-COPY django /code
+COPY --chown=app:app django /code
 
-RUN pip install gunicorn gevent packaging
-
-ENTRYPOINT ["/init.d/entrypoint.sh"]
-CMD ["gunicorn", "--worker-class", "gevent", "--workers", "4", "--bind", "0.0.0.0:8000", "--timeout", "3600", "config.wsgi:application"]
+USER app
+# Long timeout: photos of a sortie are uploaded in large batches from the private app
+CMD ["gunicorn", "--worker-class", "gevent", "--workers", "4", "--timeout", "3600", "--bind", "0.0.0.0:8000", "--access-logfile", "-", "config.wsgi:application"]

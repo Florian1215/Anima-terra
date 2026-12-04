@@ -1,7 +1,8 @@
 // import {refreshAccessToken} from "@/services/auth.service";
 
 type ApiOptions = RequestInit & {body?: unknown};
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:8459/api/" : "/api/");
+// In the browser the API is served by nginx on the same domain; on the server (metadata) the api container is called directly
+export const API_URL = typeof window === "undefined" ? (process.env.API_INTERNAL_URL ?? "http://api:8000/api/") : "/api/";
 
 export default async function apiClient<T>(endpoint: string, options?: ApiOptions, token?: string): Promise<T> {
     const response = await fetch(

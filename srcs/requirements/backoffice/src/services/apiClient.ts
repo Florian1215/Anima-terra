@@ -2,7 +2,8 @@ import {getAccessToken, logout, refreshAccessToken} from "@/services/auth";
 
 type ApiOptions = Omit<RequestInit, "body"> & {body?: unknown};
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:8459/api/" : "/api/");
+// The API is served by nginx on the same domain as the app
+export const API_URL = "/api/";
 
 /** Calls the private API (`api/backoffice/...`) with the user's token, refreshing it once if it expired. */
 export default async function apiClient<T>(endpoint: string, options: ApiOptions = {}, retry = true): Promise<T> {

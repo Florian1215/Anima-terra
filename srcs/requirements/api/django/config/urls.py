@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import include, path
 
 from articles.views import ArticleDetailView, ArticlesView, PageDetailView
@@ -12,12 +13,18 @@ from questions.views import QuestionsView
 from reservations.urls import backoffice_urlpatterns, public_urlpatterns
 from sorties.views import SortiesView
 
+
+def health(request):
+    return JsonResponse({'status': 'ok'})
+
+
 admin.site.site_header = 'Anima Terra'
 admin.site.site_title = 'Anima Terra'
 admin.site.index_title = 'Administration'
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/health/', health, name='health'),
     path('ckeditor5/', include('django_ckeditor_5.urls')),
     path('api/sorties/', SortiesView.as_view(), name='sorties'),
     path('api/questions/', QuestionsView.as_view(), name='questions'),
@@ -33,5 +40,5 @@ urlpatterns = [
     path('api/backoffice/', include(backoffice_urlpatterns)),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Uploads are served by nginx in production; static() is a no-op when DEBUG is off
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -2,19 +2,15 @@
 FROM node:22-alpine AS base
 
 WORKDIR /app
-
 COPY package*.json ./
-
 RUN npm ci
 
 
-##### Development build
+##### Development build (sources are bind-mounted in /app)
 FROM base AS development
 
 ENV NODE_ENV=development
-
-EXPOSE 3001
-
+EXPOSE 4200
 CMD ["npm", "run", "dev"]
 
 
@@ -22,12 +18,7 @@ CMD ["npm", "run", "dev"]
 FROM base AS production-build
 
 COPY . .
-
-ARG APP_URL
-ENV APP_URL=$APP_URL
-
 ENV NODE_ENV=production
-
 RUN npm run build
 
 
@@ -35,16 +26,15 @@ RUN npm run build
 FROM node:22-alpine AS production
 
 WORKDIR /app
-
 ENV NODE_ENV=production
 
-COPY --from=production-build /app/.next ./.next
-COPY --from=production-build /app/public ./public
 COPY --from=production-build /app/package*.json ./
-COPY --from=production-build /app/next.config.ts ./
-
 RUN npm ci --omit=dev
 
-EXPOSE 3000
+COPY --from=production-build --chown=node:node /app/.next ./.next
+COPY --from=production-build /app/public ./public
+COPY --from=production-build /app/next.config.ts ./
 
+USER node
+EXPOSE 4200
 CMD ["npm", "start"]

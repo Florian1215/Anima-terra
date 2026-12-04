@@ -1,0 +1,115 @@
+x-api-environment: &api-environment
+  TZ: ${TZ:-Europe/Paris}
+  DEBUG: "False"
+  SERVER_NAME: ${SERVER_NAME:-localhost}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+  INVOICE_PROVIDER: ${INVOICE_PROVIDER:-test}
+  STATIC_ROOT: /staticfiles
+  POSTGRES_DB: ${POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  SECRET_KEY: ${DJANGO_SECRET_KEY}
+  DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-}
+  DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+  DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+
+services:
+  nginx:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "${NGINX_PORT:-8080}:80"
+    volumes:
+      - ./requirements/nginx/prod:/etc/nginx/conf.d:ro
+      - static-data:/staticfiles:ro
+      - ./requirements/api/django/medias:/medias:ro
+    networks:
+      - frontend_network
+    depends_on:
+      - frontend
+      - backoffice
+      - api
+
+  # Public site
+  frontend:
+    build:
+      context: requirements/frontend
+      target: production
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+    expose:
+      - "4200"
+    networks:
+      - frontend_network
+
+  # Private app of the guide (reservations, invoices, photos), served at app.<domain>
+  backoffice:
+    build:
+      context: requirements/backoffice
+      target: production
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+    expose:
+      - "4200"
+    networks:
+      - frontend_network
+
+  api:
+    build:
+      context: requirements/api
+      target: production
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *api-environment
+      MIGRATION: "true"
+      COLLECTSTATIC: "true"
+      CREATE_SUPERUSER: "true"
+    volumes:
+      - static-data:/staticfiles
+      # The uploads stay in the repository folder: the site content (images of the sorties, articles...) is versioned
+      - ./requirements/api/django/medias:/code/medias
+    expose:
+      - "8000"
+    networks:
+      - backend_network
+      - frontend_network
+
+  db:
+    # Stays on PostgreSQL 16: the existing database cannot be opened by a newer major version
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - backend_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --dbname=$$POSTGRES_DB --username=$$POSTGRES_USER"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+networks:
+  backend_network:
+  frontend_network:
+
+# Prefixed with COMPOSE_PROJECT_NAME, so each project gets its own volumes
+volumes:
+  db-data:
+    # Database created before this layout: its name is kept so the content of the site is not lost
+    name: api-anima-terra-db-volume
+  static-data:

@@ -1,14 +1,26 @@
+# Secrets
 .env
-*.env
+.env.*
+!.env.example
 
+# Python
+.venv/
+__pycache__/
+*.pyc
+**/staticfiles/
+
+# Node
 node_modules/
 .next/
 out/
+*.tsbuildinfo
+next-env.d.ts
 
-.idea/
-.DS_Store
-**/.DS_Store
+# Tools
 .claude
+.idea/
+.vscode/
+**/.DS_Store
 
-**__pycache__
+# Brand assets kept out of the repository
 logo
