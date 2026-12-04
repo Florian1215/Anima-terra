@@ -93,6 +93,7 @@ class Sortie(models.Model):
     # todo remake admin panel
     minimum_age = models.IntegerField(verbose_name='Age minimum')
     price = models.IntegerField(verbose_name='Prix')
+    max_participants = models.PositiveSmallIntegerField(default=8, verbose_name='Nombre maximum de participants', help_text='Limite de personnes par créneau (toutes réservations confondues).')
     available_winter = models.BooleanField(default=True, verbose_name="Disponible l'hiver")
     description = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Date de création')

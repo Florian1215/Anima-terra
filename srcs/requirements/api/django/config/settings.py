@@ -1,3 +1,4 @@
+from datetime import timedelta
 from os import environ
 from pathlib import Path
 from urllib.parse import urlparse
@@ -15,15 +16,19 @@ SECRET_KEY = environ['SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = environ.get('DEBUG', 'False').lower() == 'true'
 
-CORS_ALLOWED_ORIGINS = ['http://localhost:3000']
+# 3000: public site, 3001: private app (backoffice) in development
+CORS_ALLOWED_ORIGINS = ['http://localhost:3000', 'http://localhost:3001']
 ALLOWED_HOSTS = []
 CSRF_TRUSTED_ORIGINS = []
 
+# Public site and private app (backoffice, served at app.<domain>)
 SITE_URL = environ.get('SITE_URL', '').rstrip('/')
-if SITE_URL:
-    ALLOWED_HOSTS.append(urlparse(SITE_URL).hostname)
-    CORS_ALLOWED_ORIGINS.append(SITE_URL)
-    CSRF_TRUSTED_ORIGINS.append(SITE_URL)
+APP_URL = environ.get('APP_URL', '').rstrip('/')
+for url in (SITE_URL, APP_URL):
+    if url:
+        ALLOWED_HOSTS.append(urlparse(url).hostname)
+        CORS_ALLOWED_ORIGINS.append(url)
+        CSRF_TRUSTED_ORIGINS.append(url)
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
@@ -46,6 +51,7 @@ INSTALLED_APPS = [
     'presentation',
     'sorties',
     'articles',
+    'reservations',
 ]
 
 MIDDLEWARE = [
@@ -118,7 +124,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'fr-fr'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Europe/Paris'
 
 USE_I18N = True
 
@@ -200,6 +206,19 @@ CKEDITOR_5_CONFIGS = {
     },
 }
 CKEDITOR_5_CUSTOM_CSS = 'articles/ckeditor.css'
+
+
+# Django REST framework / JWT authentication of the private app (backoffice)
+# https://django-rest-framework-simplejwt.readthedocs.io/
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    'ROTATE_REFRESH_TOKENS': True,
+}
+
+
+# Invoices: name of the accounting software provider (see reservations.invoicing)
+INVOICE_PROVIDER = environ.get('INVOICE_PROVIDER', 'test')
 
 
 # Email

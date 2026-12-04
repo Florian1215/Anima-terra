@@ -9,6 +9,7 @@ from partenaires.views import PartenairesView
 from photos.views import PhotoView
 from presentation.views import PresentationView
 from questions.views import QuestionsView
+from reservations.urls import backoffice_urlpatterns, public_urlpatterns
 from sorties.views import SortiesView
 
 admin.site.site_header = 'Anima Terra'
@@ -27,6 +28,9 @@ urlpatterns = [
     path('api/presentation/', PresentationView.as_view(), name='presentation'),
     path('api/articles/<slug:slug>/', ArticleDetailView.as_view(), name='article-detail'),
     path('api/pages/<slug:slug>/', PageDetailView.as_view(), name='page-detail'),
+    path('api/', include(public_urlpatterns)),
+    # Private app (app.<domain>)
+    path('api/backoffice/', include(backoffice_urlpatterns)),
 ]
 
 if settings.DEBUG:

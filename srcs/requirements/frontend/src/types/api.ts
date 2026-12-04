@@ -127,3 +127,30 @@ export interface iPage {
     updated_at: string
     created_at: string
 }
+
+export interface iParticipant {
+    first_name: string
+    age: number | null
+    height_cm: number
+    weight_kg: number
+    shoe_size: number | null
+}
+
+export interface iPublicReservation {
+    sortie: string
+    date: string
+    start_time: string
+    nb_personnes: number
+    participants: iParticipant[]
+}
+
+export interface iSouvenirs {
+    sortie: string
+    categorie: string
+    place: string
+    date: string
+    photos: {
+        id: number
+        image: string
+    }[]
+}

@@ -12,6 +12,7 @@ services:
       - frontend_network
     depends_on:
       - frontend
+      - backoffice
       - api
 
   frontend:
@@ -23,6 +24,21 @@ services:
     restart: unless-stopped
     environment:
       SITE_URL: ${SITE_URL}
+    networks:
+      - frontend_network
+    depends_on:
+      - api
+
+  # Private app of the guide (reservations, invoices, photos), served at app.<domain>
+  backoffice:
+    build:
+      context: "requirements/backoffice"
+      target: production
+      args:
+        APP_URL: ${APP_URL}
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL}
     networks:
       - frontend_network
     depends_on:
@@ -45,6 +61,8 @@ services:
       MIGRATION: "true" # true or false
       COLLECT_STATIC: "true" # true or false
       SITE_URL: ${SITE_URL}
+      APP_URL: ${APP_URL}
+      INVOICE_PROVIDER: test # accounting software used to create the invoices (see reservations/invoicing.py)
       POSTGRES_DB: ${POSTGRES_DB_NAME}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
